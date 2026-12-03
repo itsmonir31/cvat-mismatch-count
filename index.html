@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taka Total Checker · CVAT annotations</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{
+    --bg:#f6f4ee; --paper:#fffdf8; --ink:#1d2a24; --muted:#6b756f; --line:#e3ded2;
+    --green:#1f6b4a; --green-soft:#e3f1e9; --red:#b3362b; --red-soft:#fbe9e6;
+    --amber:#a8650a; --amber-soft:#fdf1dc; --blue:#2c5d8a; --blue-soft:#e6eef6;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1100px;margin:0 auto;padding:40px 24px 80px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;
+    border-bottom:2px solid var(--ink);padding-bottom:18px;margin-bottom:28px}
+  h1{font:700 30px/1.1 Georgia,"Times New Roman",serif;margin:0;letter-spacing:-.01em}
+  h1 span{color:var(--green)}
+  .sub{color:var(--muted);margin:6px 0 0;max-width:560px}
+  .eq{font-family:var(--mono);font-size:13px;background:var(--paper);border:1px solid var(--line);
+    padding:8px 12px;border-radius:6px;white-space:nowrap}
+  .eq b{color:var(--green)}
+
+  .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:24px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:22px}
+  .card h2{font:600 13px/1 system-ui;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 14px}
+
+  .drop{display:block;border:2px dashed #c9c2b1;border-radius:10px;padding:38px 20px;text-align:center;cursor:pointer;
+    transition:.15s;background:repeating-linear-gradient(135deg,transparent 0 12px,rgba(0,0,0,.015) 12px 24px)}
+  .drop:hover,.drop.over{border-color:var(--green);background-color:var(--green-soft)}
+  .drop .big{font:600 18px/1.3 system-ui;margin:10px 0 4px}
+  .drop .small{color:var(--muted);font-size:13px}
+  .drop svg{color:var(--green)}
+  input[type=file]{display:none}
+  .file-name{margin-top:12px;font-family:var(--mono);font-size:13px;color:var(--muted);min-height:1em}
+
+  details.opts{margin-top:16px;font-size:14px}
+  details.opts summary{cursor:pointer;color:var(--muted)}
+  .opt-row{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .opt-row label{min-width:120px;color:var(--muted);font-size:13px}
+  .opt-row input[type=text]{flex:1;min-width:180px;font-family:var(--mono);font-size:13px;padding:6px 8px;
+    border:1px solid var(--line);border-radius:5px;background:#fff}
+
+  ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+  ol.steps li{counter-increment:s;position:relative;padding:0 0 14px 38px}
+  ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;
+    background:var(--ink);color:#fff;font:600 13px/26px system-ui;text-align:center}
+  ol.steps li:last-child{padding-bottom:0}
+  .k{font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px solid var(--line);
+    border-radius:4px;padding:1px 6px;white-space:nowrap}
+  .note{font-size:13px;color:var(--muted);margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+
+  #results{margin-top:28px;display:none}
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:18px}
+  @media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px 16px;cursor:pointer;
+    border-top:4px solid var(--c,var(--ink));transition:.12s;text-align:left;font:inherit;color:inherit}
+  .stat:hover{transform:translateY(-1px)}
+  .stat.active{outline:2px solid var(--c,var(--ink));outline-offset:-1px}
+  .stat .n{font:700 28px/1.1 Georgia,serif}
+  .stat .l{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+
+  .toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+  .toolbar input{padding:8px 10px;border:1px solid var(--line);border-radius:6px;min-width:260px;font:inherit;background:#fff}
+  .btn{background:var(--ink);color:#fff;border:0;border-radius:6px;padding:9px 14px;font:600 14px system-ui;cursor:pointer}
+  .btn:hover{background:var(--green)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+  .btn.ghost:hover{background:var(--ink);color:#fff}
+
+  .table-wrap{background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:70vh}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  thead th{position:sticky;top:0;background:#efeadf;text-align:left;font:600 12px system-ui;text-transform:uppercase;
+    letter-spacing:.05em;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
+  thead th:hover{color:var(--ink)}
+  td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  td.num{font-family:var(--mono);text-align:right;white-space:nowrap}
+  td.name{font-family:var(--mono);font-size:12.5px;word-break:break-all}
+  td.name .dir{color:var(--muted)}
+  td.name mark{background:#ffe68a;padding:0 2px;border-radius:2px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font:600 11.5px system-ui;letter-spacing:.03em;white-space:nowrap}
+  .p-OK{background:var(--green-soft);color:var(--green)}
+  .p-MISMATCH{background:var(--red-soft);color:var(--red)}
+  .p-NO_NOTES{background:var(--amber-soft);color:var(--amber)}
+  .p-NO_AMOUNT{background:var(--blue-soft);color:var(--blue)}
+  .neg{color:var(--red);font-weight:600}.pos{color:var(--amber);font-weight:600}
+  .warn{color:var(--amber);font-size:12.5px}
+  .empty{padding:40px;text-align:center;color:var(--muted)}
+  .err{background:var(--red-soft);color:var(--red);border-radius:8px;padding:12px 14px;margin-top:14px;display:none}
+  footer{margin-top:40px;color:var(--muted);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div>
+    <h1>Taka Total <span>Checker</span></h1>
+    <p class="sub">Checks that the amount in each image's file name matches the sum of its <span class="k">note_*</span> labels in a CVAT export. Your files stay in your browser and are never uploaded.</p>
+  </div>
+  <div class="eq">…_<b>170tk</b>_….jpg &nbsp;→&nbsp; note_100 + note_50 + note_20 = <b>170</b> ✓</div>
+</header>
+
+<div class="grid">
+  <section class="card">
+    <h2>1 · Upload export</h2>
+    <label class="drop" id="drop" for="file">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <div class="big">Drop the CVAT .zip here</div>
+      <div class="small">or click to choose · <span class="k">.zip</span> or <span class="k">annotations.xml</span></div>
+    </label>
+    <input type="file" id="file" accept=".zip,.xml">
+    <div class="file-name" id="fileName"></div>
+    <div class="err" id="err"></div>
+
+    <details class="opts">
+      <summary>Advanced: label &amp; filename patterns</summary>
+      <div class="opt-row"><label>Amount in name</label><input type="text" id="reAmount" value="(?<![0-9])(\d+)\s*(?:tk|taka)(?![a-z])"></div>
+      <div class="opt-row"><label>Note label</label><input type="text" id="reNote" value="^note_(\d+)$"></div>
+      <div class="opt-row"><label>Number label</label><input type="text" id="reNum" value="^num_(\d+)$"></div>
+      <div class="opt-row"><label></label><button class="btn ghost" id="rerun" type="button">Re-run with these patterns</button></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>How to export from CVAT</h2>
+    <ol class="steps">
+      <li>Open your <b>task</b> (to check everything) or a single <b>job</b>.</li>
+      <li>Click <span class="k">Menu</span> (in a job) or <span class="k">Actions</span> (on the task page) → <span class="k">Export task dataset</span> / <span class="k">Export job dataset</span>.</li>
+      <li>Set <b>Export format</b> to <span class="k">CVAT for images 1.1</span>.</li>
+      <li>Turn <b>Save images</b> <u>off</u>, since only the annotations are needed and the file stays small.</li>
+      <li>Click <span class="k">OK</span>. When it's ready, download it from the <span class="k">Requests</span> page (top menu) and drop the zip here.</li>
+    </ol>
+    <p class="note"><b>Tip:</b> Save in CVAT before exporting (<span class="k">Ctrl+S</span>) so unsaved boxes are included. Other formats such as COCO or YOLO also work in CVAT, but this page reads only <i>CVAT for images 1.1</i>.</p>
+  </section>
+</div>
+
+<section id="results">
+  <div class="stats" id="stats"></div>
+  <div class="toolbar">
+    <input type="search" id="search" placeholder="Filter by file name…">
+    <div style="display:flex;gap:8px">
+      <button class="btn ghost" id="dlView" type="button">Download shown rows (CSV)</button>
+      <button class="btn" id="dlAll" type="button">Download full report (CSV)</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th data-k="id">ID</th><th data-k="name">Image</th><th data-k="status">Status</th>
+        <th data-k="expected">Name says</th><th data-k="total">Annotated</th><th data-k="diff">Diff</th>
+        <th data-k="breakdown">Notes found</th><th data-k="warnings">Warnings</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<footer>Runs entirely client-side · no data leaves your computer</footer>
+</div>
+
+<script>
+const SHAPES = new Set(["box","polygon","polyline","points","ellipse","mask","tag","skeleton","cuboid"]);
+const STATUS_LABEL = {MISMATCH:"Mismatch", NO_NOTES:"No notes", NO_AMOUNT:"No amount in name", WARN:"Has warnings", ALL:"All images"};
+let xmlText = null, rows = [], filter = "MISMATCH", sortKey = "id", sortDir = 1, sourceName = "";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function showErr(msg){ const e=$("err"); e.textContent=msg; e.style.display=msg?"block":"none"; }
+
+async function handleFile(file){
+  showErr(""); sourceName = file.name.replace(/\.(zip|xml)$/i,"");
+  $("fileName").textContent = `${file.name} · ${(file.size/1024).toFixed(1)} KB`;
+  try{
+    if(/\.zip$/i.test(file.name)){
+      const zip = await JSZip.loadAsync(file);
+      const entry = Object.values(zip.files).find(f => !f.dir && /(^|\/)annotations\.xml$/i.test(f.name))
+                 || Object.values(zip.files).find(f => !f.dir && /\.xml$/i.test(f.name));
+      if(!entry) throw new Error("No annotations.xml found in the zip. Did you export as “CVAT for images 1.1”?");
+      xmlText = await entry.async("string");
+    } else {
+      xmlText = await file.text();
+    }
+    run();
+  }catch(err){ showErr(err.message || String(err)); }
+}
+
+function run(){
+  if(!xmlText) return;
+  let reAmount, reNote, reNum;
+  try{
+    reAmount = new RegExp($("reAmount").value, "gi");
+    reNote = new RegExp($("reNote").value, "i");
+    reNum = new RegExp($("reNum").value, "i");
+  }catch(e){ return showErr("Invalid pattern: " + e.message); }
+
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  if(doc.querySelector("parsererror")) return showErr("Could not parse the XML file.");
+  const images = [...doc.getElementsByTagName("image")];
+  if(!images.length){
+    const isVideo = doc.getElementsByTagName("track").length;
+    return showErr(isVideo ? "This looks like a “CVAT for video” export. Please export as “CVAT for images 1.1”."
+                           : "No <image> entries found in the XML.");
+  }
+
+  rows = images.map(img => {
+    const name = img.getAttribute("name") || "";
+    const notes = new Map(), nums = new Map();
+    for(const sh of img.children){
+      if(!SHAPES.has(sh.tagName) || sh.getAttribute("outside")==="1") continue;
+      const label = sh.getAttribute("label") || "";
+      let m;
+      if(m = label.match(reNote)) notes.set(+m[1], (notes.get(+m[1])||0)+1);
+      else if(m = label.match(reNum)) nums.set(+m[1], (nums.get(+m[1])||0)+1);
+    }
+    const base = name.split("/").pop();
+    const found = [...base.matchAll(reAmount)];
+    const expected = found.length ? +found[found.length-1][1] : null;
+    const amountMatch = found.length ? found[found.length-1] : null;
+    let total = 0; for(const [v,c] of notes) total += v*c;
+
+    const status = expected===null ? "NO_AMOUNT" : !notes.size ? "NO_NOTES" : total===expected ? "OK" : "MISMATCH";
+    const warnings = [...nums.keys()].filter(v => !notes.has(v)).map(v => `num_${v} without note_${v}`);
+    const breakdown = [...notes].sort((a,b)=>b[0]-a[0]).map(([v,c]) => c>1 ? `${v}×${c}` : `${v}`).join(" + ");
+    return { id:+img.getAttribute("id"), name, status, expected, total,
+             diff: expected===null ? null : total-expected, breakdown, warnings: warnings.join("; "),
+             amountIdx: amountMatch ? [amountMatch.index, amountMatch[0].length] : null };
+  });
+
+  $("results").style.display = "block";
+  filter = rows.some(r=>r.status==="MISMATCH") ? "MISMATCH" : "ALL";
+  renderStats(); renderTable();
+  $("results").scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+function countFor(f){ return rows.filter(r => matchFilter(r,f)).length; }
+function matchFilter(r,f){
+  if(f==="ALL") return true;
+  if(f==="WARN") return !!r.warnings;
+  return r.status===f;
+}
+
+function renderStats(){
+  const ok = rows.filter(r=>r.status==="OK").length;
+  const items = [
+    ["ALL", rows.length, "Images", "var(--ink)"],
+    ["MISMATCH", countFor("MISMATCH"), "Mismatch", "var(--red)"],
+    ["NO_NOTES", countFor("NO_NOTES"), "No notes", "var(--amber)"],
+    ["NO_AMOUNT", countFor("NO_AMOUNT"), "No amount in name", "var(--blue)"],
+    ["WARN", countFor("WARN"), "num w/o note", "var(--amber)"],
+  ];
+  $("stats").innerHTML = items.map(([k,n,l,c]) =>
+    `<button class="stat ${filter===k?"active":""}" data-f="${k}" style="--c:${c}">
+       <div class="n">${n}</div><div class="l">${l}${k==="ALL"?` · ${ok} OK`:""}</div></button>`).join("");
+  $("stats").querySelectorAll(".stat").forEach(b => b.onclick = () => { filter=b.dataset.f; renderStats(); renderTable(); });
+}
+
+function visibleRows(){
+  const q = $("search").value.trim().toLowerCase();
+  return rows.filter(r => matchFilter(r,filter) && (!q || r.name.toLowerCase().includes(q)))
+    .sort((a,b) => {
+      const x=a[sortKey], y=b[sortKey];
+      if(x===y) return a.id-b.id;
+      if(x===null||x==="") return 1; if(y===null||y==="") return -1;
+      return (x>y?1:-1)*sortDir;
+    });
+}
+
+function nameCell(r){
+  const parts = r.name.split("/"); const base = parts.pop(); const dir = parts.length ? parts.join("/")+"/" : "";
+  let b = esc(base);
+  if(r.amountIdx){
+    const [i,len] = r.amountIdx;
+    b = esc(base.slice(0,i)) + "<mark>" + esc(base.slice(i,i+len)) + "</mark>" + esc(base.slice(i+len));
+  }
+  return `<span class="dir">${esc(dir)}</span>${b}`;
+}
+
+function renderTable(){
+  const vr = visibleRows();
+  $("tbody").innerHTML = vr.length ? vr.map(r => `<tr>
+      <td class="num">${r.id}</td>
+      <td class="name">${nameCell(r)}</td>
+      <td><span class="pill p-${r.status}">${esc(r.status.replace("_"," "))}</span></td>
+      <td class="num">${r.expected ?? "–"}</td>
+      <td class="num">${r.total}</td>
+      <td class="num ${r.diff<0?"neg":r.diff>0?"pos":""}">${r.diff===null?"–":(r.diff>0?"+":"")+r.diff}</td>
+      <td class="num" style="text-align:left">${esc(r.breakdown)||"–"}</td>
+      <td class="warn">${esc(r.warnings)}</td></tr>`).join("")
+    : `<tr><td colspan="8" class="empty">${filter==="MISMATCH" ? "🎉 No mismatches. Every total matches its file name." : "No rows for this filter."}</td></tr>`;
+  document.querySelectorAll("thead th").forEach(th => {
+    th.textContent = th.textContent.replace(/ [▲▼]$/,"") + (th.dataset.k===sortKey ? (sortDir>0?" ▲":" ▼") : "");
+  });
+}
+
+function toCSV(list){
+  const cols = ["id","name","status","expected","total","diff","breakdown","warnings"];
+  const head = ["image_id","name","status","expected","annotated_total","difference","notes","warnings"];
+  const q = v => { v = v===null||v===undefined ? "" : String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v; };
+  return [head.join(","), ...list.map(r => cols.map(c => q(r[c])).join(","))].join("\n");
+}
+function download(text, fname){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿"+text], {type:"text/csv;charset=utf-8"}));
+  a.download = fname; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+
+// wiring
+const drop = $("drop");
+["dragenter","dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", ev => { const f = ev.dataTransfer.files[0]; if(f) handleFile(f); });
+$("file").addEventListener("change", ev => { const f = ev.target.files[0]; if(f) handleFile(f); ev.target.value=""; });
+$("rerun").onclick = run;
+$("search").oninput = renderTable;
+document.querySelectorAll("thead th").forEach(th => th.onclick = () => {
+  sortDir = sortKey===th.dataset.k ? -sortDir : 1; sortKey = th.dataset.k; renderTable();
+});
+$("dlAll").onclick = () => download(toCSV(rows), `${sourceName||"cvat"}_total_report.csv`);
+$("dlView").onclick = () => download(toCSV(visibleRows()), `${sourceName||"cvat"}_${filter.toLowerCase()}.csv`);
+</script>
+</body>
+</html>
