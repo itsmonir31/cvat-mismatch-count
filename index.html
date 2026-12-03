@@ -133,6 +133,10 @@
       <div class="opt-row"><label>Amount in name</label><input type="text" id="reAmount" value="(?<![0-9])(\d+)\s*(?:tk|taka)(?![a-z])"></div>
       <div class="opt-row"><label>Note label</label><input type="text" id="reNote" value="^note_(\d+)$"></div>
       <div class="opt-row"><label>Number label</label><input type="text" id="reNum" value="^num_(\d+)$"></div>
+      <div class="opt-row"><label>Text-number label</label><input type="text" id="reTextNum" value="^text_num_(\d+)$"></div>
+      <div class="opt-row"><label>Max per note</label>
+        <input type="number" id="maxNum" value="3" min="0" style="width:70px;padding:6px 8px;border:1px solid var(--line);border-radius:5px"> <span style="font-size:13px;color:var(--muted)">num_</span>
+        <input type="number" id="maxText" value="1" min="0" style="width:70px;padding:6px 8px;border:1px solid var(--line);border-radius:5px"> <span style="font-size:13px;color:var(--muted)">text_num_</span></div>
       <div class="opt-row"><label></label><button class="btn ghost" id="rerun" type="button">Re-run with these patterns</button></div>
     </details>
   </section>
@@ -181,7 +185,7 @@
 
 <script>
 const SHAPES = new Set(["box","polygon","polyline","points","ellipse","mask","tag","skeleton","cuboid"]);
-const STATUS_LABEL = {MISMATCH:"Mismatch", NO_NOTES:"No notes", NO_AMOUNT:"No amount in name", WARN:"Has warnings", ALL:"All images"};
+const STATUS_LABEL = {MISMATCH:"Mismatch", NO_NOTES:"No notes", NO_AMOUNT:"No amount in name", WARN:"Label issues", ALL:"All images"};
 let xmlText = null, rows = [], filter = "MISMATCH", sortKey = "id", sortDir = 1, sourceName = "";
 const TICK_KEY = "takaChecker.ticks";
 let ticks = new Set();
@@ -212,11 +216,13 @@ async function handleFile(file){
 
 function run(){
   if(!xmlText) return;
-  let reAmount, reNote, reNum;
+  let reAmount, reNote, reNum, reTextNum;
+  const maxNum = +$("maxNum").value || 0, maxText = +$("maxText").value || 0;
   try{
     reAmount = new RegExp($("reAmount").value, "gi");
     reNote = new RegExp($("reNote").value, "i");
     reNum = new RegExp($("reNum").value, "i");
+    reTextNum = new RegExp($("reTextNum").value, "i");
   }catch(e){ return showErr("Invalid pattern: " + e.message); }
 
   const doc = new DOMParser().parseFromString(xmlText, "application/xml");
@@ -230,12 +236,13 @@ function run(){
 
   rows = images.map(img => {
     const name = img.getAttribute("name") || "";
-    const notes = new Map(), nums = new Map();
+    const notes = new Map(), nums = new Map(), texts = new Map();
     for(const sh of img.children){
       if(!SHAPES.has(sh.tagName) || sh.getAttribute("outside")==="1") continue;
       const label = sh.getAttribute("label") || "";
       let m;
       if(m = label.match(reNote)) notes.set(+m[1], (notes.get(+m[1])||0)+1);
+      else if(m = label.match(reTextNum)) texts.set(+m[1], (texts.get(+m[1])||0)+1);
       else if(m = label.match(reNum)) nums.set(+m[1], (nums.get(+m[1])||0)+1);
     }
     const base = name.split("/").pop();
@@ -245,7 +252,16 @@ function run(){
     let total = 0; for(const [v,c] of notes) total += v*c;
 
     const status = expected===null ? "NO_AMOUNT" : !notes.size ? "NO_NOTES" : total===expected ? "OK" : "MISMATCH";
-    const warnings = [...nums.keys()].filter(v => !notes.has(v)).map(v => `num_${v} without note_${v}`);
+    const warnings = [];
+    const checkCount = (map, prefix, perNote) => {
+      for(const [v,c] of [...map].sort((a,b)=>b[0]-a[0])){
+        const n = notes.get(v) || 0;
+        if(!n) warnings.push(`${prefix}${v} without note_${v}`);
+        else if(c > perNote*n) warnings.push(`${prefix}${v} ×${c} (max ${perNote*n})`);
+      }
+    };
+    checkCount(nums, "num_", maxNum);
+    checkCount(texts, "text_num_", maxText);
     const breakdown = [...notes].sort((a,b)=>b[0]-a[0]).map(([v,c]) => c>1 ? `${v}×${c}` : `${v}`).join(" + ");
     return { id:+img.getAttribute("id"), name, status, expected, total,
              diff: expected===null ? null : total-expected, breakdown, warnings: warnings.join("; "),
@@ -272,7 +288,7 @@ function renderStats(){
     ["MISMATCH", countFor("MISMATCH"), "Mismatch", "var(--red)"],
     ["NO_NOTES", countFor("NO_NOTES"), "No notes", "var(--amber)"],
     ["NO_AMOUNT", countFor("NO_AMOUNT"), "No amount in name", "var(--blue)"],
-    ["WARN", countFor("WARN"), "num w/o note", "var(--amber)"],
+    ["WARN", countFor("WARN"), "Label issues", "var(--amber)"],
   ];
   $("stats").innerHTML = items.map(([k,n,l,c]) =>
     `<button class="stat ${filter===k?"active":""}" data-f="${k}" style="--c:${c}">

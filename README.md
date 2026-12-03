@@ -24,6 +24,6 @@ Everything runs in your browser, so no files are ever uploaded.
 | MISMATCH | The note total is different (see the Diff column) |
 | NO NOTES | The image has no `note_*` boxes |
 | NO AMOUNT | The file name has no `<number>tk` / `<number>taka` |
-| Warning | A `num_X` box exists with no matching `note_X` box |
+| Label issue | A `num_X` or `text_num_X` box has no matching `note_X`, or there are more than 3 `num_X` / 1 `text_num_X` per `note_X` (both limits scale with the number of notes) |
 
 You can change the label and file-name patterns under **Advanced** on the page.
