@@ -66,7 +66,7 @@
   .stat .l{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 
   .toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
-  .toolbar input{padding:8px 10px;border:1px solid var(--line);border-radius:6px;min-width:260px;font:inherit;background:#fff}
+  .toolbar input[type=search]{padding:8px 10px;border:1px solid var(--line);border-radius:6px;min-width:260px;font:inherit;background:#fff}
   .btn{background:var(--ink);color:#fff;border:0;border-radius:6px;padding:9px 14px;font:600 14px system-ui;cursor:pointer}
   .btn:hover{background:var(--green)}
   .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--ink)}
@@ -90,6 +90,16 @@
   .p-NO_AMOUNT{background:var(--blue-soft);color:var(--blue)}
   .neg{color:var(--red);font-weight:600}.pos{color:var(--amber);font-weight:600}
   .warn{color:var(--amber);font-size:12.5px}
+  th.tick,td.tick{width:38px;text-align:center;padding-left:14px;padding-right:4px;cursor:default}
+  td.tick input,th.tick input{width:17px;height:17px;accent-color:var(--green);cursor:pointer;vertical-align:middle}
+  tr.done td:not(.tick){opacity:.45}
+  tr.done td.name{text-decoration:line-through}
+  tr:hover td{background:rgba(0,0,0,.015)}
+  .progress{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .progress .bar{width:120px;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+  .progress .bar i{display:block;height:100%;background:var(--green);transition:width .2s}
+  .progress label{display:flex;align-items:center;gap:5px;cursor:pointer}
+  .linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;padding:0}
   .empty{padding:40px;text-align:center;color:var(--muted)}
   .err{background:var(--red-soft);color:var(--red);border-radius:8px;padding:12px 14px;margin-top:14px;display:none}
   footer{margin-top:40px;color:var(--muted);font-size:13px;text-align:center}
@@ -143,7 +153,12 @@
 <section id="results">
   <div class="stats" id="stats"></div>
   <div class="toolbar">
-    <input type="search" id="search" placeholder="Filter by file name…">
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <input type="search" id="search" placeholder="Filter by file name…">
+      <div class="progress"><span class="bar"><i id="pbar"></i></span><span id="ptext"></span>
+        <label><input type="checkbox" id="hideDone"> Hide ticked</label>
+        <button class="linkbtn" id="clearTicks" type="button">clear ticks</button></div>
+    </div>
     <div style="display:flex;gap:8px">
       <button class="btn ghost" id="dlView" type="button">Download shown rows (CSV)</button>
       <button class="btn" id="dlAll" type="button">Download full report (CSV)</button>
@@ -152,7 +167,7 @@
   <div class="table-wrap">
     <table>
       <thead><tr>
-        <th data-k="id">ID</th><th data-k="name">Image</th><th data-k="status">Status</th>
+        <th class="tick" title="Tick all shown"><input type="checkbox" id="tickAll"></th><th data-k="id">ID</th><th data-k="name">Image</th><th data-k="status">Status</th>
         <th data-k="expected">Name says</th><th data-k="total">Annotated</th><th data-k="diff">Diff</th>
         <th data-k="breakdown">Notes found</th><th data-k="warnings">Warnings</th>
       </tr></thead>
@@ -168,6 +183,10 @@
 const SHAPES = new Set(["box","polygon","polyline","points","ellipse","mask","tag","skeleton","cuboid"]);
 const STATUS_LABEL = {MISMATCH:"Mismatch", NO_NOTES:"No notes", NO_AMOUNT:"No amount in name", WARN:"Has warnings", ALL:"All images"};
 let xmlText = null, rows = [], filter = "MISMATCH", sortKey = "id", sortDir = 1, sourceName = "";
+const TICK_KEY = "takaChecker.ticks";
+let ticks = new Set();
+try{ ticks = new Set(JSON.parse(localStorage.getItem(TICK_KEY) || "[]")); }catch(e){}
+function saveTicks(){ try{ localStorage.setItem(TICK_KEY, JSON.stringify([...ticks])); }catch(e){} }
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -263,7 +282,8 @@ function renderStats(){
 
 function visibleRows(){
   const q = $("search").value.trim().toLowerCase();
-  return rows.filter(r => matchFilter(r,filter) && (!q || r.name.toLowerCase().includes(q)))
+  const hide = $("hideDone").checked;
+  return rows.filter(r => matchFilter(r,filter) && (!q || r.name.toLowerCase().includes(q)) && !(hide && ticks.has(r.name)))
     .sort((a,b) => {
       const x=a[sortKey], y=b[sortKey];
       if(x===y) return a.id-b.id;
@@ -284,7 +304,8 @@ function nameCell(r){
 
 function renderTable(){
   const vr = visibleRows();
-  $("tbody").innerHTML = vr.length ? vr.map(r => `<tr>
+  $("tbody").innerHTML = vr.length ? vr.map((r,i) => `<tr class="${ticks.has(r.name)?"done":""}">
+      <td class="tick"><input type="checkbox" data-i="${i}" ${ticks.has(r.name)?"checked":""} title="Mark as reviewed / fixed"></td>
       <td class="num">${r.id}</td>
       <td class="name">${nameCell(r)}</td>
       <td><span class="pill p-${r.status}">${esc(r.status.replace("_"," "))}</span></td>
@@ -293,17 +314,34 @@ function renderTable(){
       <td class="num ${r.diff<0?"neg":r.diff>0?"pos":""}">${r.diff===null?"–":(r.diff>0?"+":"")+r.diff}</td>
       <td class="num" style="text-align:left">${esc(r.breakdown)||"–"}</td>
       <td class="warn">${esc(r.warnings)}</td></tr>`).join("")
-    : `<tr><td colspan="8" class="empty">${filter==="MISMATCH" ? "🎉 No mismatches. Every total matches its file name." : "No rows for this filter."}</td></tr>`;
-  document.querySelectorAll("thead th").forEach(th => {
+    : `<tr><td colspan="9" class="empty">${filter==="MISMATCH" ? "🎉 No mismatches. Every total matches its file name." : "No rows for this filter."}</td></tr>`;
+  $("tbody").querySelectorAll("td.tick input").forEach(cb => cb.onchange = () => {
+    const r = vr[+cb.dataset.i];
+    cb.checked ? ticks.add(r.name) : ticks.delete(r.name);
+    saveTicks();
+    if($("hideDone").checked) renderTable(); else { cb.closest("tr").classList.toggle("done", cb.checked); updateProgress(vr); }
+  });
+  updateProgress(vr);
+  document.querySelectorAll("thead th[data-k]").forEach(th => {
     th.textContent = th.textContent.replace(/ [▲▼]$/,"") + (th.dataset.k===sortKey ? (sortDir>0?" ▲":" ▼") : "");
   });
 }
 
+function updateProgress(vr){
+  const scope = rows.filter(r => matchFilter(r,filter));
+  const done = scope.filter(r => ticks.has(r.name)).length;
+  $("ptext").textContent = `${done} / ${scope.length} ticked`;
+  $("pbar").style.width = scope.length ? (100*done/scope.length)+"%" : "0";
+  const shown = vr || visibleRows(), ta = $("tickAll");
+  const n = shown.filter(r => ticks.has(r.name)).length;
+  ta.checked = shown.length>0 && n===shown.length; ta.indeterminate = n>0 && n<shown.length;
+}
+
 function toCSV(list){
-  const cols = ["id","name","status","expected","total","diff","breakdown","warnings"];
-  const head = ["image_id","name","status","expected","annotated_total","difference","notes","warnings"];
+  const cols = ["ticked","id","name","status","expected","total","diff","breakdown","warnings"];
+  const head = ["ticked","image_id","name","status","expected","annotated_total","difference","notes","warnings"];
   const q = v => { v = v===null||v===undefined ? "" : String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v; };
-  return [head.join(","), ...list.map(r => cols.map(c => q(r[c])).join(","))].join("\n");
+  return [head.join(","), ...list.map(r => cols.map(c => q(c==="ticked" ? (ticks.has(r.name)?"yes":"") : r[c])).join(","))].join("\n");
 }
 function download(text, fname){
   const a = document.createElement("a");
@@ -319,7 +357,10 @@ drop.addEventListener("drop", ev => { const f = ev.dataTransfer.files[0]; if(f) 
 $("file").addEventListener("change", ev => { const f = ev.target.files[0]; if(f) handleFile(f); ev.target.value=""; });
 $("rerun").onclick = run;
 $("search").oninput = renderTable;
-document.querySelectorAll("thead th").forEach(th => th.onclick = () => {
+$("hideDone").onchange = renderTable;
+$("tickAll").onchange = e => { visibleRows().forEach(r => e.target.checked ? ticks.add(r.name) : ticks.delete(r.name)); saveTicks(); renderTable(); };
+$("clearTicks").onclick = () => { if(!ticks.size) return; ticks.clear(); saveTicks(); renderTable(); };
+document.querySelectorAll("thead th[data-k]").forEach(th => th.onclick = () => {
   sortDir = sortKey===th.dataset.k ? -sortDir : 1; sortKey = th.dataset.k; renderTable();
 });
 $("dlAll").onclick = () => download(toCSV(rows), `${sourceName||"cvat"}_total_report.csv`);
