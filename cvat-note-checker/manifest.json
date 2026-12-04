@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "CVAT Taka Note Checker",
+  "version": "1.0.4",
+  "description": "Shows a live per-frame summary of note_* labels (taka total, num_/text_num_ limits, attributes) while you annotate in CVAT.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://cvat.moniruzzaman.xyz/*",
+        "http://cvat.moniruzzaman.xyz/*"
+      ],
+      "css": [
+        "panel.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://cvat.moniruzzaman.xyz/*",
+        "http://cvat.moniruzzaman.xyz/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    }
+  ],
+  "minimum_chrome_version": "111"
+}

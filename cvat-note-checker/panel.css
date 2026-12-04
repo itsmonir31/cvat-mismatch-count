@@ -1,0 +1,40 @@
+#tnc-panel{position:fixed;z-index:2147483000;top:150px;right:340px;width:430px;max-height:calc(100vh - 170px);
+  display:flex;flex-direction:column;background:#fffdf8;color:#1d2a24;border:1px solid #d9d3c4;border-radius:10px;
+  box-shadow:0 10px 30px rgba(0,0,0,.18);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#tnc-panel *{box-sizing:border-box}
+#tnc-panel.min .tnc-body{display:none}
+#tnc-panel.min{width:auto}
+.tnc-head{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#1d2a24;color:#fff;border-radius:9px 9px 0 0;cursor:move;user-select:none}
+#tnc-panel.min .tnc-head{border-radius:9px}
+.tnc-title{font-weight:600;flex:1;white-space:nowrap}
+.tnc-dot{width:10px;height:10px;border-radius:50%;background:#888;flex:none}
+.tnc-dot.ok{background:#3fbf7f}.tnc-dot.bad{background:#ff6b5b}.tnc-dot.warn{background:#f5b041}
+.tnc-ver{font:600 10.5px ui-monospace,Menlo,Consolas,monospace;color:#1d2a24;background:#9fd8b8;border-radius:4px;padding:1px 6px;flex:none}
+.tnc-hbtn{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:5px;padding:1px 7px;cursor:pointer;font:inherit}
+.tnc-hbtn:hover{background:rgba(255,255,255,.15)}
+.tnc-body{overflow:auto;padding:12px 12px 10px}
+.tnc-name{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:#6b756f;word-break:break-all;margin-bottom:8px}
+.tnc-name mark{background:#ffe68a;color:#1d2a24;padding:0 2px;border-radius:2px}
+.tnc-total{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:8px;margin-bottom:8px;font-size:14px}
+.tnc-total.ok{background:#e3f1e9;color:#1f6b4a}.tnc-total.bad{background:#fbe9e6;color:#b3362b}.tnc-total.na{background:#eef0f2;color:#555}
+.tnc-total b{font:700 18px Georgia,serif}
+.tnc-total .eq{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;flex:1}
+.tnc-warn{background:#fdf1dc;color:#8a5208;border-radius:6px;padding:6px 9px;margin-bottom:8px;font-size:12.5px}
+.tnc-warn div::before{content:"⚠ "}
+.tnc-chips{display:flex;flex-wrap:wrap;gap:8px 16px;margin:6px 0 10px}
+.tnc-grp .h{font:600 10.5px system-ui;text-transform:uppercase;letter-spacing:.07em;color:#6b756f;margin-bottom:3px}
+.tnc-chip{display:inline-block;border:1px solid #e3ded2;background:#fff;border-radius:5px;padding:1px 7px;margin:0 4px 3px 0;font-size:12.5px}
+.tnc-chip b{font:700 14px Georgia,serif;margin-left:3px}
+.tnc-chip.flag{border-color:#e7c48a;background:#fdf1dc;color:#a8650a}
+.tnc-tbl{width:100%;border-collapse:collapse;font-size:12px;background:#fff;border:1px solid #e3ded2}
+.tnc-tbl th{background:#f3efe4;text-align:left;font:600 10.5px system-ui;text-transform:uppercase;letter-spacing:.04em;color:#6b756f;padding:5px 6px}
+.tnc-tbl td{padding:4px 6px;border-top:1px solid #eee8db}
+.tnc-tbl td.n{text-align:right;font-family:ui-monospace,Menlo,Consolas,monospace}
+.tnc-tbl td.flag{color:#a8650a;font-weight:700}
+.tnc-tbl td.over{color:#b3362b;font-weight:700}
+.tnc-job{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px dashed #e3ded2;font-size:12px;color:#6b756f}
+.tnc-btn{background:#fff;border:1px solid #1d2a24;color:#1d2a24;border-radius:5px;padding:2px 9px;cursor:pointer;font:600 12px system-ui}
+.tnc-btn:hover{background:#1d2a24;color:#fff}
+.tnc-btn:disabled{opacity:.4;cursor:default;background:#fff;color:#1d2a24}
+.tnc-foot{font-size:11px;color:#8a918c;margin-top:8px}
+.tnc-err{background:#fbe9e6;color:#b3362b;border-radius:6px;padding:8px 10px}
